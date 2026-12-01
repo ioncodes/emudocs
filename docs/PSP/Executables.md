@@ -49,6 +49,23 @@ Each index entry locates its name relative to the key table and its value relati
 
 A string's stored length may or may not count its terminating NULL and the reserved space may be larger than the stored length, so readers take the string up to the first NULL or the stored length, whichever comes first. The `TITLE` entry holds the program's title as a string.
 
+## UMD Disc Images
+
+A UMD game disc holds an ISO 9660 file system with 2048 byte logical sectors, which programs access through the `disc0:` device. The volume descriptors start at sector 16 (byte offset `0x8000`) and each one carries the standard identifier `CD001` in bytes 1 to 5, directly after its 1 byte type. The game's files sit in the `PSP_GAME` directory.
+
+| Path                        | Contents                                                 |
+| --------------------------- | -------------------------------------------------------- |
+| `PSP_GAME/PARAM.SFO`        | Parameter file (see [PARAM.SFO](#paramsfo))              |
+| `PSP_GAME/ICON0.PNG`        | Icon image                                               |
+| `PSP_GAME/PIC0.PNG`         | Content description image                                |
+| `PSP_GAME/PIC1.PNG`         | Background image                                         |
+| `PSP_GAME/SYSDIR/EBOOT.BIN` | Executable that the system software starts               |
+| `PSP_GAME/SYSDIR/BOOT.BIN`  | Executable to name when a program restarts into the disc |
+
+When the system software starts the game, it passes the string `disc0:/PSP_GAME/SYSDIR/EBOOT.BIN` followed by 2 NULL bytes as the module's argument. A program that restarts the PSP into the disc's game names `disc0:/PSP_GAME/SYSDIR/BOOT.BIN` instead, because the restart does not start up properly from `EBOOT.BIN`.
+
+Besides the files of the ISO 9660 tree, `disc0:` opens raw sector ranges under the name `sce_lbn0x<sector>_size0x<size>`, where both values are hexadecimal. Opening `disc0:/sce_lbn0x5FA0_size0x1E4C00`, for example, yields a file of `0x1E4C00` bytes that starts at logical sector `0x5FA0`. Programs find the start sector of a file through [`sceIoGetstat`](Libraries.md#sceiogetstat) and use such names to read packed data without going through the directory.
+
 ## ELF Executables and PRX Modules
 
 The ELF type in `e_type` decides whether an executable is tied to fixed addresses or can be relocated.

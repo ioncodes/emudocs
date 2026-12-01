@@ -1,15 +1,16 @@
 # PSP
 
-The PSP's CPU is a MIPS processor running in little endian mode and the PSP file formats store multibyte values in the same byte order.
+The PSP's CPU is a MIPS processor clocked at up to 333 MHz. It runs in little endian mode and the PSP file formats store multibyte values in the same byte order.
 
-| Page                              | Topics                                                                |
-| --------------------------------- | --------------------------------------------------------------------- |
-| [Controller](Controller.md)       | Button bitfield and analog stick input                                |
-| [Display](Display.md)             | Screen resolution, vertical sync timing and framebuffer layout        |
-| [Executables](Executables.md)     | PBP packages, PARAM.SFO, ELF executables, PRX relocations and imports |
-| [Graphics Engine](GE.md)          | Display lists, color formats, vertices, textures, CLUT and alpha test |
-| [Library Functions](Libraries.md) | Imported firmware functions with their NIDs, arguments and results    |
-| [Threads](Threads.md)             | Thread states and scheduling                                          |
+| Page                              | Topics                                                                                 |
+| --------------------------------- | -------------------------------------------------------------------------------------- |
+| [Audio](Audio.md)                 | Output channels, sample format, volume and buffer playback                             |
+| [Controller](Controller.md)       | Button bitfield and analog stick input                                                 |
+| [Display](Display.md)             | Screen resolution, vertical sync timing and framebuffer layout                         |
+| [Executables](Executables.md)     | PBP packages, PARAM.SFO, UMD disc images, ELF executables, PRX relocations and imports |
+| [Graphics Engine](GE.md)          | Display lists, color formats, vertices, textures, CLUT and alpha test                  |
+| [Library Functions](Libraries.md) | Imported firmware functions with their NIDs, arguments and results                     |
+| [Threads](Threads.md)             | Thread states, scheduling and the per-thread area                                      |
 
 ## Address Space
 

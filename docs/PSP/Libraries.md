@@ -4,20 +4,24 @@ Programs import firmware functions by library name and NID as described in [Exec
 
 ## ThreadManForUser
 
-| NID          | Function                     | Arguments                                                              | Result                        |
-| ------------ | ---------------------------- | ---------------------------------------------------------------------- | ----------------------------- |
-| `0x446D8DE6` | `sceKernelCreateThread`      | `name`, `entry`, `init_priority`, `stack_size`, `attributes`, `option` | Thread ID                     |
-| `0xF475845D` | `sceKernelStartThread`       | `thread_id`, `argument_size`, `argument_block`                         | 0                             |
-| `0x809CE29B` | `sceKernelExitDeleteThread`  | `exit_status`                                                          | Does not return               |
-| `0x82826F70` | `sceKernelSleepThreadCB`     | none                                                                   | 0 once the thread is woken up |
-| `0x293B45B8` | `sceKernelGetThreadId`       | none                                                                   | Thread ID                     |
-| `0x17C1684E` | `sceKernelReferThreadStatus` | `thread_id`, `info`                                                    | 0                             |
-| `0xE81CAF8F` | `sceKernelCreateCallback`    | `name`, `function`, `common`                                           | Callback ID                   |
-| `0x19CFF145` | `sceKernelCreateLwMutex`     | `work`, `name`, `attributes`, `init_count`, `option`                   | 0                             |
-| `0x60107536` | `sceKernelDeleteLwMutex`     | `work`                                                                 | 0                             |
-| `0xD6DA4BA1` | `sceKernelCreateSema`        | `name`, `attributes`, `init_count`, `max_count`, `option`              | Semaphore ID                  |
-| `0x4E3A1105` | `sceKernelWaitSema`          | `semaphore_id`, `need_count`, `timeout`                                | 0                             |
-| `0x3F53E640` | `sceKernelSignalSema`        | `semaphore_id`, `signal_count`                                         | 0                             |
+| NID          | Function                       | Arguments                                                              | Result                        |
+| ------------ | ------------------------------ | ---------------------------------------------------------------------- | ----------------------------- |
+| `0x446D8DE6` | `sceKernelCreateThread`        | `name`, `entry`, `init_priority`, `stack_size`, `attributes`, `option` | Thread ID                     |
+| `0xF475845D` | `sceKernelStartThread`         | `thread_id`, `argument_size`, `argument_block`                         | 0                             |
+| `0x809CE29B` | `sceKernelExitDeleteThread`    | `exit_status`                                                          | Does not return               |
+| `0xAA73C935` | `sceKernelExitThread`          | `exit_status`                                                          | Does not return               |
+| `0x9FA03CD3` | `sceKernelDeleteThread`        | `thread_id`                                                            | 0                             |
+| `0x3B183E26` | `sceKernelGetThreadExitStatus` | `thread_id`                                                            | Exit status                   |
+| `0x82826F70` | `sceKernelSleepThreadCB`       | none                                                                   | 0 once the thread is woken up |
+| `0xCEADEB47` | `sceKernelDelayThread`         | `usec`                                                                 | 0 once the delay has elapsed  |
+| `0x293B45B8` | `sceKernelGetThreadId`         | none                                                                   | Thread ID                     |
+| `0x17C1684E` | `sceKernelReferThreadStatus`   | `thread_id`, `info`                                                    | 0                             |
+| `0xE81CAF8F` | `sceKernelCreateCallback`      | `name`, `function`, `common`                                           | Callback ID                   |
+| `0x19CFF145` | `sceKernelCreateLwMutex`       | `work`, `name`, `attributes`, `init_count`, `option`                   | 0                             |
+| `0x60107536` | `sceKernelDeleteLwMutex`       | `work`                                                                 | 0                             |
+| `0xD6DA4BA1` | `sceKernelCreateSema`          | `name`, `attributes`, `init_count`, `max_count`, `option`              | Semaphore ID                  |
+| `0x4E3A1105` | `sceKernelWaitSema`            | `semaphore_id`, `need_count`, `timeout`                                | 0                             |
+| `0x3F53E640` | `sceKernelSignalSema`          | `semaphore_id`, `signal_count`                                         | 0                             |
 
 ### sceKernelCreateThread
 
@@ -31,9 +35,33 @@ Programs import firmware functions by library name and NID as described in [Exec
 
 `sceKernelExitDeleteThread` ends the calling thread and deletes it immediately.
 
+### sceKernelExitThread
+
+`sceKernelExitThread` ends the calling thread, which becomes DORMANT with `exit_status` as its exit status. A negative exit status is replaced by `SCE_KERNEL_ERROR_ILLEGAL_ARGUMENT` (`0x800200D2`). Resources the thread acquired, such as memory blocks and semaphores, stay allocated, while a mutex the thread still holds is unlocked. The thread keeps its exit status until it is started again or deleted. Starting it again resets its priority and other settings to the values it was created with.
+
+### sceKernelDeleteThread
+
+`sceKernelDeleteThread` deletes the DORMANT thread `thread_id` and frees its stack. It returns `SCE_KERNEL_ERROR_NOT_DORMANT` (`0x800201A4`) for a thread in any other state, including the calling thread. An unknown ID returns `SCE_KERNEL_ERROR_UNKNOWN_THID` (`0x80020198`).
+
+### sceKernelGetThreadExitStatus
+
+`sceKernelGetThreadExitStatus` returns the exit status of `thread_id`, which is either the value its entry function returned or the value it passed to `sceKernelExitThread`. A thread that ended through `sceKernelExitDeleteThread` no longer exists, so its exit status cannot be read.
+
+| Value        | Name                                 | Condition                                            |
+| ------------ | ------------------------------------ | ---------------------------------------------------- |
+| `0x80020198` | `SCE_KERNEL_ERROR_UNKNOWN_THID`      | No thread has the ID `thread_id`                     |
+| `0x800201A2` | `SCE_KERNEL_ERROR_DORMANT`           | The thread has not been started since it was created |
+| `0x800201A4` | `SCE_KERNEL_ERROR_NOT_DORMANT`       | The thread has not ended yet                         |
+| `0x800201AC` | `SCE_KERNEL_ERROR_THREAD_TERMINATED` | Another thread forcibly terminated the thread        |
+| `0x800200D2` | `SCE_KERNEL_ERROR_ILLEGAL_ARGUMENT`  | The thread ended with a negative exit status         |
+
 ### sceKernelSleepThreadCB
 
 `sceKernelSleepThreadCB` puts the calling thread into WAIT until another thread wakes it up.
+
+### sceKernelDelayThread
+
+`sceKernelDelayThread` puts the calling thread into WAIT for `usec` microseconds and makes it READY again once that time has elapsed. A delay of 100 microseconds or less lasts approximately 100 microseconds. When several delayed threads are due to wake up within 200 microseconds of each other, the kernel releases them together at the latest of their wake-up times.
 
 ### sceKernelGetThreadId
 
@@ -112,6 +140,7 @@ Programs import firmware functions by library name and NID as described in [Exec
 | NID          | Function       | Arguments                                                           | Result                              |
 | ------------ | -------------- | ------------------------------------------------------------------- | ----------------------------------- |
 | `0x109F50BC` | `sceIoOpen`    | `filename`, `flags`, `mode`                                         | File descriptor                     |
+| `0x27EB27B8` | `sceIoLseek`   | `fd`, `offset`, `whence`                                            | New byte offset from start of file  |
 | `0x42EC03AC` | `sceIoWrite`   | `fd`, `data`, `size`                                                | Number of bytes written             |
 | `0x54F5FB11` | `sceIoDevctl`  | `device`, `command`, `input`, `input_size`, `output`, `output_size` | Driver-dependent non-negative value |
 | `0x55F4717D` | `sceIoChdir`   | `dirname`                                                           | 0                                   |
@@ -120,6 +149,7 @@ Programs import firmware functions by library name and NID as described in [Exec
 | `0x810C4BC3` | `sceIoClose`   | `fd`                                                                | 0                                   |
 | `0xB29DDF9C` | `sceIoDopen`   | `dirname`                                                           | Directory descriptor                |
 | `0xEB092469` | `sceIoDclose`  | `fd`                                                                | 0                                   |
+| `0xACE946E8` | `sceIoGetstat` | `name`, `status`                                                    | 0                                   |
 
 ### sceIoOpen
 
@@ -165,6 +195,10 @@ Programs import firmware functions by library name and NID as described in [Exec
 | 1     | `SCE_SEEK_CUR` | Current position in the file |
 | 2     | `SCE_SEEK_END` | End of the file              |
 
+### sceIoLseek
+
+`sceIoLseek` is the 64 bit form of [`sceIoLseek32`](#sceiolseek32). It takes a signed 64 bit `offset` with the same `whence` origins and returns the resulting position as a 64 bit byte offset from the start of the file.
+
 ### sceIoClose
 
 `sceIoClose` closes the file descriptor `fd` returned by `sceIoOpen`, returning 0 on success or `SCE_KERNEL_ERROR_BADF` (`0x80020323`) when `fd` is not open.
@@ -176,6 +210,52 @@ Programs import firmware functions by library name and NID as described in [Exec
 ### sceIoDclose
 
 `sceIoDclose` closes the directory descriptor `fd` returned by `sceIoDopen`, returning 0 on success or `SCE_KERNEL_ERROR_BADF` (`0x80020323`) when `fd` is not open.
+
+### sceIoGetstat
+
+`sceIoGetstat` writes the status of the file or directory `name` into the 88 byte `SceIoStat` structure at `status` and returns 0. It returns a negative driver error code such as `SCE_ERROR_ERRNO_ENOENT` (`0x80010002`) when the file does not exist.
+
+| Offset | Size (bytes) | Field        | Description                                |
+| ------ | ------------ | ------------ | ------------------------------------------ |
+| `0x00` | 4            | `st_mode`    | File type and access permissions           |
+| `0x04` | 4            | `st_attr`    | Attributes specific to the device          |
+| `0x08` | 8            | `st_size`    | File size in bytes                         |
+| `0x10` | 16           | `st_ctime`   | Creation time as `ScePspDateTime`          |
+| `0x20` | 16           | `st_atime`   | Last access time as `ScePspDateTime`       |
+| `0x30` | 16           | `st_mtime`   | Last modification time as `ScePspDateTime` |
+| `0x40` | 24           | `st_private` | 6 words specific to the device             |
+
+Bits 15:12 of `st_mode` hold the file type. Bits 8:0 hold the read, write and execute permissions of the owner, group and others in the octal layout known from Unix, from `0400` for owner read down to `0001` for others execute.
+
+| Value    | Name           | File type     |
+| -------- | -------------- | ------------- |
+| `0x1000` | `SCE_STM_FDIR` | Directory     |
+| `0x2000` | `SCE_STM_FREG` | Regular file  |
+| `0x4000` | `SCE_STM_FLNK` | Symbolic link |
+
+Each time is a 16 byte `ScePspDateTime`, which is all zero when the device does not record that time.
+
+| Offset | Size (bytes) | Field         |
+| ------ | ------------ | ------------- |
+| `0x00` | 2            | `year`        |
+| `0x02` | 2            | `month`       |
+| `0x04` | 2            | `day`         |
+| `0x06` | 2            | `hour`        |
+| `0x08` | 2            | `minute`      |
+| `0x0A` | 2            | `second`      |
+| `0x0C` | 4            | `microsecond` |
+
+For a file on a UMD, the 1st word of `st_private` holds the logical sector at which the file starts. Programs use it to read the file's sectors directly (see [UMD Disc Images](Executables.md#umd-disc-images)).
+
+## StdioForUser
+
+| NID          | Function          | Arguments | Result                             |
+| ------------ | ----------------- | --------- | ---------------------------------- |
+| `0x172D316E` | `sceKernelStdin`  | none      | File descriptor of standard input  |
+| `0xA6BAB2E9` | `sceKernelStdout` | none      | File descriptor of standard output |
+| `0xF78BA90A` | `sceKernelStderr` | none      | File descriptor of standard error  |
+
+The standard streams use file descriptor 0 for input, 1 for output and 2 for errors. Programs pass these descriptors to `sceIoRead` and `sceIoWrite` like any other file descriptor.
 
 ## LoadExecForUser
 
@@ -256,9 +336,63 @@ When a display list completes a `FINISH` followed by `END` and has a non-null fi
 
 | NID          | Function                    | Arguments           | Result                 |
 | ------------ | --------------------------- | ------------------- | ---------------------- |
+| `0x6A2774F3` | `sceCtrlSetSamplingCycle`   | `cycle`             | Previous period        |
 | `0x1F803938` | `sceCtrlReadBufferPositive` | `pad_data`, `count` | Number of samples read |
 
+`sceCtrlSetSamplingCycle` sets the sampling period to `cycle` microseconds, which must be 0 or lie between 5555 and 20000 (see [Controller](Controller.md)). It returns the previous period or a negative error code.
+
 `sceCtrlReadBufferPositive` reads up to `count` (1 to 64) unread controller samples into the `SceCtrlData` array at `pad_data` in positive logic, advancing the service read pointer across its 64 sample buffer (see [Controller](Controller.md)). If no new sample has been recorded since the previous read, the calling thread blocks until the next sample arrives, so a successful call always returns between 1 and `count`.
+
+## sceAudio
+
+| NID          | Function                       | Arguments                                          | Result         |
+| ------------ | ------------------------------ | -------------------------------------------------- | -------------- |
+| `0x5EC81C55` | `sceAudioChReserve`            | `channel`, `sample_count`, `format`                | Channel number |
+| `0x136CAF51` | `sceAudioOutputBlocking`       | `channel`, `volume`, `buffer`                      | Sample count   |
+| `0x13F592BC` | `sceAudioOutputPannedBlocking` | `channel`, `left_volume`, `right_volume`, `buffer` | Sample count   |
+
+### sceAudioChReserve
+
+`sceAudioChReserve` reserves output channel `channel` (0 to 7) or the lowest free channel when `channel` is -1 for buffers of `sample_count` sample frames in `format` and returns the channel number (see [Audio](Audio.md)).
+
+| Value        | Name                             | Condition                                                      |
+| ------------ | -------------------------------- | -------------------------------------------------------------- |
+| `0x80260003` | `SCE_AUDIO_ERROR_INVALID_CH`     | `channel` is out of range or already reserved                  |
+| `0x80260005` | `SCE_AUDIO_ERROR_NOT_FOUND`      | `channel` is -1 and all 8 channels are reserved                |
+| `0x80260006` | `SCE_AUDIO_ERROR_INVALID_SIZE`   | `sample_count` is 0, not a multiple of 64 or larger than 65472 |
+| `0x80260007` | `SCE_AUDIO_ERROR_INVALID_FORMAT` | `format` is neither stereo (`0x00`) nor mono (`0x10`)          |
+
+### sceAudioOutputBlocking
+
+`sceAudioOutputBlocking` plays the samples at `buffer` on `channel` with `volume` on both sides. It returns the channel's sample count once the channel has accepted the buffer and waits while the previous buffer still plays (see [Playing Buffers](Audio.md#playing-buffers)). A volume above `0xFFFF` fails with `SCE_AUDIO_ERROR_INVALID_VOLUME` (`0x8026000B`) and a channel number above 7 fails with `SCE_AUDIO_ERROR_INVALID_CH` (`0x80260003`).
+
+### sceAudioOutputPannedBlocking
+
+`sceAudioOutputPannedBlocking` behaves like `sceAudioOutputBlocking` with separate volumes for the left and right side.
+
+## sceUmdUser
+
+| NID          | Function             | Arguments            | Result       |
+| ------------ | -------------------- | -------------------- | ------------ |
+| `0xC6183D47` | `sceUmdActivate`     | `mode`, `alias_name` | 0            |
+| `0x6B4A146C` | `sceUmdGetDriveStat` | none                 | Drive status |
+
+### sceUmdActivate
+
+`sceUmdActivate` activates the UMD drive and assigns the ISO 9660 file system on the disc to the device `alias_name`, which is `disc0:`. `mode` is `1` (`SCE_UMD_MODE_POWERON`), which also powers the drive on when it is off. A program calls it before it opens files on `disc0:`.
+
+### sceUmdGetDriveStat
+
+`sceUmdGetDriveStat` returns the drive status as a combination of the following bits. An inserted disc in a ready drive reports `0x12` (`SCE_UMD_MEDIA_IN` and `SCE_UMD_READY`). Once `sceUmdActivate` has activated the drive, `SCE_UMD_READABLE` joins them and the status becomes `0x32`.
+
+| Bits | Name                | Meaning                                        |
+| ---- | ------------------- | ---------------------------------------------- |
+| 0    | `SCE_UMD_MEDIA_OUT` | No disc is inserted                            |
+| 1    | `SCE_UMD_MEDIA_IN`  | A disc is inserted                             |
+| 2    | `SCE_UMD_MEDIA_CHG` | A different disc than before has been inserted |
+| 3    | `SCE_UMD_NOT_READY` | The drive is not ready                         |
+| 4    | `SCE_UMD_READY`     | The drive is ready                             |
+| 5    | `SCE_UMD_READABLE`  | The disc can be read                           |
 
 ## sceUtility
 

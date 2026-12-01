@@ -43,6 +43,7 @@ nav = [
   ] },
   { "PSP" = [
     "PSP/index.md",
+    "PSP/Audio.md",
     "PSP/Controller.md",
     "PSP/Display.md",
     "PSP/Executables.md",

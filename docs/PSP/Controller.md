@@ -2,6 +2,8 @@
 
 The controller service samples the digital buttons and analog stick and keeps a buffer of the 64 most recent samples. Programs read buffered samples through `sceCtrl` (see [Library Functions](Libraries.md#scectrl)). By default the service operates in digital-only mode (`0`), where only digital buttons are sampled, while switching to digital and analog mode (`1`) also samples the analog stick.
 
+The sampling period defaults to 0, which takes 1 sample at the start of every VBLANK. Setting a period between 5555 and 20000 microseconds instead samples at that interval independently of VSYNC. Blocking reads then wake at that interval as well.
+
 ## SceCtrlData
 
 Each sample is stored in a 16 byte `SceCtrlData` structure. The analog stick axes span `0x00` to `0xFF` with `0x80` (128) as the center position.
