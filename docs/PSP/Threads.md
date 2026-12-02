@@ -20,6 +20,10 @@ A smaller priority value means a higher priority. The highest priority thread th
 
 READY threads of the same priority run in the order in which they became READY. A thread that leaves WAIT joins the end of its priority level, while a preempted thread keeps its place and runs again before the other READY threads of its priority.
 
+## Stack
+
+When the kernel creates a thread it fills the whole stack with `0xFF` bytes unless the creation attributes include `SCE_KERNEL_TH_NO_FILLSTACK` (`0x00100000`). The attribute `SCE_KERNEL_TH_CLEAR_STACK` (`0x00200000`) makes the kernel clear the stack to 0 when the thread is deleted. Some C runtimes read stack words before writing them and depend on this fill, so on a stack left at 0 their per-thread state lookup returns NULL.
+
 ## Per-Thread Area
 
 The kernel reserves the top 256 bytes of every thread's stack as a per-thread area and starts the thread with `$k0` pointing to the start of that area, so the thread's own stack use begins below it. User mode library code reads the calling thread's ID and the bottom of its stack from this area without a system call, and the C runtime keeps its per-thread state there.

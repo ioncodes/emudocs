@@ -45,7 +45,7 @@ The game logs in through the following connections, in this order. Each connecti
 
 About five seconds after the heartbeat acknowledgement, the master server sends a 3213 byte UDP datagram from port 27900 to the game socket that sent the heartbeat. It is a QR2 client message consisting of the bytes `FE FD 06`, a 4 byte key and a message body that contains PowerPC code and a Yaz0 block. The server repeats the datagram every three seconds until the game answers on the same socket with a 17 byte and a 159 byte datagram.
 
-On a link with a 1500 byte MTU the datagram arrives as three IPv4 fragments with 1480, 1480 and 253 byte payloads. IOS [reassembles them](<Starlet/ios/so.md#ipv4-fragment-reassembly>) before delivering the datagram to the socket. A game that never receives the complete datagram never answers. It stays logged in but never enters a race or friend room.
+On a link with a 1500 byte MTU the datagram arrives as three IPv4 fragments with 1480, 1480 and 253 byte payloads. IOS reassembles them before delivering the datagram to the socket. A game that never receives the complete datagram never answers. It stays logged in but never enters a race or friend room.
 
 ## Friend registration
 

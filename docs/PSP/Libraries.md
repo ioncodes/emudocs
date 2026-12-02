@@ -137,19 +137,28 @@ Programs import firmware functions by library name and NID as described in [Exec
 
 ## IoFileMgrForUser
 
-| NID          | Function       | Arguments                                                           | Result                              |
-| ------------ | -------------- | ------------------------------------------------------------------- | ----------------------------------- |
-| `0x109F50BC` | `sceIoOpen`    | `filename`, `flags`, `mode`                                         | File descriptor                     |
-| `0x27EB27B8` | `sceIoLseek`   | `fd`, `offset`, `whence`                                            | New byte offset from start of file  |
-| `0x42EC03AC` | `sceIoWrite`   | `fd`, `data`, `size`                                                | Number of bytes written             |
-| `0x54F5FB11` | `sceIoDevctl`  | `device`, `command`, `input`, `input_size`, `output`, `output_size` | Driver-dependent non-negative value |
-| `0x55F4717D` | `sceIoChdir`   | `dirname`                                                           | 0                                   |
-| `0x68963324` | `sceIoLseek32` | `fd`, `offset`, `whence`                                            | New byte offset from start of file  |
-| `0x6A638D83` | `sceIoRead`    | `fd`, `buffer`, `size`                                              | Number of bytes read                |
-| `0x810C4BC3` | `sceIoClose`   | `fd`                                                                | 0                                   |
-| `0xB29DDF9C` | `sceIoDopen`   | `dirname`                                                           | Directory descriptor                |
-| `0xEB092469` | `sceIoDclose`  | `fd`                                                                | 0                                   |
-| `0xACE946E8` | `sceIoGetstat` | `name`, `status`                                                    | 0                                   |
+| NID          | Function            | Arguments                                                           | Result                              |
+| ------------ | ------------------- | ------------------------------------------------------------------- | ----------------------------------- |
+| `0x109F50BC` | `sceIoOpen`         | `filename`, `flags`, `mode`                                         | File descriptor                     |
+| `0x27EB27B8` | `sceIoLseek`        | `fd`, `offset`, `whence`                                            | New byte offset from start of file  |
+| `0x42EC03AC` | `sceIoWrite`        | `fd`, `data`, `size`                                                | Number of bytes written             |
+| `0x54F5FB11` | `sceIoDevctl`       | `device`, `command`, `input`, `input_size`, `output`, `output_size` | Driver-dependent non-negative value |
+| `0x55F4717D` | `sceIoChdir`        | `dirname`                                                           | 0                                   |
+| `0x68963324` | `sceIoLseek32`      | `fd`, `offset`, `whence`                                            | New byte offset from start of file  |
+| `0x6A638D83` | `sceIoRead`         | `fd`, `buffer`, `size`                                              | Number of bytes read                |
+| `0x810C4BC3` | `sceIoClose`        | `fd`                                                                | 0                                   |
+| `0xB29DDF9C` | `sceIoDopen`        | `dirname`                                                           | Directory descriptor                |
+| `0xEB092469` | `sceIoDclose`       | `fd`                                                                | 0                                   |
+| `0xACE946E8` | `sceIoGetstat`      | `name`, `status`                                                    | 0                                   |
+| `0x89AA9906` | `sceIoOpenAsync`    | `filename`, `flags`, `mode`                                         | File descriptor                     |
+| `0xFF5940B6` | `sceIoCloseAsync`   | `fd`                                                                | 0                                   |
+| `0xA0B5A7C2` | `sceIoReadAsync`    | `fd`, `buffer`, `size`                                              | 0                                   |
+| `0x0FACAB19` | `sceIoWriteAsync`   | `fd`, `data`, `size`                                                | 0                                   |
+| `0x71B19E77` | `sceIoLseekAsync`   | `fd`, `offset`, `whence`                                            | 0                                   |
+| `0x3251EA56` | `sceIoPollAsync`    | `fd`, `result`                                                      | 0 when complete, 1 while running    |
+| `0xE23EEC33` | `sceIoWaitAsync`    | `fd`, `result`                                                      | 0                                   |
+| `0x35DBD746` | `sceIoWaitAsyncCB`  | `fd`, `result`                                                      | 0                                   |
+| `0xCB05F8D6` | `sceIoGetAsyncStat` | `fd`, `poll`, `result`                                              | 0 when complete, 1 while running    |
 
 ### sceIoOpen
 
@@ -235,6 +244,16 @@ Bits 15:12 of `st_mode` hold the file type. Bits 8:0 hold the read, write and ex
 
 Each time is a 16 byte `ScePspDateTime`, which is all zero when the device does not record that time.
 
+### Asynchronous I/O
+
+`sceIoOpenAsync`, `sceIoCloseAsync`, `sceIoReadAsync`, `sceIoWriteAsync` and `sceIoLseekAsync` hand the same operation as their synchronous counterparts to a worker thread and return without waiting for it. The I/O file manager creates this thread, named `SceIofileAsync`, for each descriptor on its first asynchronous request. The calling thread later collects the outcome with `sceIoPollAsync`, `sceIoWaitAsync` or `sceIoWaitAsyncCB`, which store the value the synchronous function would have returned as a signed 64 bit `SceIores` at `result`. This is the file descriptor for an open, the byte count for a read or write, the new 64 bit file position for a seek and 0 for a close. A failed operation stores a negative error code instead.
+
+`sceIoOpenAsync` returns a file descriptor as soon as it can allocate one and looks for the file only afterwards, so opening a missing file still returns a valid descriptor. The error then arrives in `result` and collecting it frees the descriptor. The call fails immediately with `SCE_KERNEL_ERROR_MFILE` (`0x80020320`) when no descriptor is free or with `SCE_KERNEL_ERROR_NODEV` (`0x80020321`) when the device does not exist. `sceIoCloseAsync` likewise only queues the close. The worker thread closes the file but leaves the descriptor allocated. The descriptor is freed only when `sceIoPollAsync`, `sceIoWaitAsync`, `sceIoWaitAsyncCB` or `sceIoGetAsyncStat` collects the result, however long the close finished before that. A synchronous `sceIoClose` on the descriptor in the meantime fails with `SCE_KERNEL_ERROR_ASYNC_BUSY` (`0x80020329`) for programs built with an SDK newer than 2.06. That is why a program polls or waits on a descriptor after closing it. A close that fails leaves the descriptor open and only delivers the error code.
+
+The other submit functions return 0 when the request is accepted, `SCE_KERNEL_ERROR_BADF` (`0x80020323`) for an invalid descriptor and `SCE_KERNEL_ERROR_ASYNC_BUSY` (`0x80020329`) while the result of an earlier request on the same descriptor has not been collected yet, even when that request has already finished.
+
+`sceIoWaitAsync` blocks until the request completes, stores the result and returns 0. `sceIoWaitAsyncCB` waits in the same way and also runs callbacks notified to the thread during the wait. `sceIoPollAsync` never blocks. It returns 1 and leaves `result` unchanged while the request is still running. `sceIoGetAsyncStat` behaves like `sceIoPollAsync` when `poll` is nonzero and like `sceIoWaitAsync` when `poll` is 0. All 4 return `SCE_KERNEL_ERROR_BADF` for an invalid descriptor and `SCE_KERNEL_ERROR_NOASYNC` (`0x8002032A`) when it has no request whose result is still uncollected. This covers a descriptor that never made an asynchronous request as well as one whose last result was already collected. A `result` pointer outside the caller's address space returns `SCE_KERNEL_ERROR_ILLEGAL_ADDR` (`0x800200D3`), as does a NULL `result` for programs built with an SDK newer than 5.06. The worker thread needs CPU time to finish the request, so a thread that polls has to yield between polls, such as with a thread delay or a VBlank wait. Otherwise the request never completes.
+
 | Offset | Size (bytes) | Field         |
 | ------ | ------------ | ------------- |
 | `0x00` | 2            | `year`        |
@@ -313,7 +332,7 @@ The standard streams use file descriptor 0 for input, 1 for output and 2 for err
 
 ### sceGeListEnQueue
 
-`sceGeListEnQueue` appends a display list starting at `list` to the graphics engine queue and returns a non-negative display list ID, with up to 63 lists queued simultaneously (see [Graphics Engine](GE.md#display-lists)). Execution pauses when the read address reaches `stall` or runs without stalling when `stall` is NULL. Passing a valid `callback_id` from `sceGeSetCallback` attaches its signal and finish handlers to the list while a negative value disables callbacks. `opt` optionally points to a `SceGeListOptParam` structure for context saving or extended signal call stacks (or NULL when neither is needed).
+`sceGeListEnQueue` appends a display list starting at `list` to the graphics engine queue and returns a non-negative display list ID, with up to 63 IDs in use simultaneously (see [Graphics Engine](GE.md#display-lists)). An ID stays in use after its list completes and remains valid for `sceGeListSync` until a blocking `sceGeDrawSync` call releases it. When all IDs are in use the call fails with a negative error code. Execution pauses when the read address reaches `stall` or runs without stalling when `stall` is NULL. Passing a valid `callback_id` from `sceGeSetCallback` attaches its signal and finish handlers to the list while a negative value disables callbacks. `opt` optionally points to a `SceGeListOptParam` structure for context saving or extended signal call stacks (or NULL when neither is needed).
 
 ### sceGeListUpdateStallAddr
 
@@ -375,11 +394,16 @@ When a display list completes a `FINISH` followed by `END` and has a non-null fi
 | NID          | Function             | Arguments            | Result       |
 | ------------ | -------------------- | -------------------- | ------------ |
 | `0xC6183D47` | `sceUmdActivate`     | `mode`, `alias_name` | 0            |
+| `0x46EBB729` | `sceUmdCheckMedium`  | none                 | 1 or 0       |
 | `0x6B4A146C` | `sceUmdGetDriveStat` | none                 | Drive status |
 
 ### sceUmdActivate
 
 `sceUmdActivate` activates the UMD drive and assigns the ISO 9660 file system on the disc to the device `alias_name`, which is `disc0:`. `mode` is `1` (`SCE_UMD_MODE_POWERON`), which also powers the drive on when it is off. A program calls it before it opens files on `disc0:`.
+
+### sceUmdCheckMedium
+
+`sceUmdCheckMedium` returns 1 (`SCE_TRUE`) when a disc is inserted and 0 (`SCE_FALSE`) when the drive is empty or its lid is open.
 
 ### sceUmdGetDriveStat
 

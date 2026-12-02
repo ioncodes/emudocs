@@ -252,6 +252,27 @@ Because texture rows must align to 16 bytes, `TBW` is restricted to multiples of
 
 In linear layout (`HSM = 0`), rows are stored sequentially in memory with a stride of `TBW` texels per row even when `TBW` is wider than `1 << TW`, so decoding reads `TBW * height` texels and takes the first `1 << TW` texels of each row. In fast layout (`HSM = 1`), texels are rearranged into 16 byte by 8 pixel blocks matching the replacement unit of the GE's 8 KiB, 4-way set-associative texture cache, requiring `TBW` to match the texture width and excluding DXT formats. Because the texture cache retains previously read texels, software must issue `TFLUSH` (`0xCB`) after modifying or switching texture data before drawing with it.
 
+#### Fast Layout
+
+The fast layout cuts the texture into blocks 16 bytes wide and 8 rows high. Each block occupies 128 consecutive bytes in memory, holding its 8 rows of 16 bytes one after the other. The blocks follow each other from left to right and then from top to bottom. A block is 32 texels wide at 4 bits per texel, 16 at 8 bits, 8 at 16 bits and 4 at 32 bits. Indexed textures are rearranged by their index bytes in the same way, so the CLUT lookup happens after the texels are back in linear order.
+
+Converting a fast layout texture back to linear order copies each 16 byte block row to its place in the linear image. `byte_width` is the row width in bytes and `height` the texture height in rows.
+
+```rust
+let byte_width = tbw * bits_per_texel / 8;
+let blocks_per_band = byte_width / 16;
+
+for band in 0..height / 8 {
+    for block in 0..blocks_per_band {
+        for row in 0..8 {
+            let source = ((band * blocks_per_band + block) * 8 + row) * 16;
+            let destination = (band * 8 + row) * byte_width + block * 16;
+            linear[destination..destination + 16].copy_from_slice(&fast[source..source + 16]);
+        }
+    }
+}
+```
+
 ### TPF (`0xC3`)
 
 | Bits | Name  | Description                         |
@@ -347,3 +368,59 @@ When alpha testing is enabled, a fragment is kept only when `(alpha & amsk)` sat
 | 5     | Less or equal    |
 | 6     | Greater          |
 | 7     | Greater or equal |
+
+## Alpha Blending
+
+| Opcode | Name    | Description                                            |
+| ------ | ------- | ------------------------------------------------------ |
+| `0x21` | `ABE`   | Enable or disable alpha blending (bit 0)               |
+| `0xDF` | `BLEND` | Source factor, destination factor and equation         |
+| `0xE0` | `FIXA`  | Fixed color used when the source factor is `FIXA`      |
+| `0xE1` | `FIXB`  | Fixed color used when the destination factor is `FIXB` |
+
+Alpha blending combines the incoming fragment color `Cs` and alpha `As` with the color `Cd` and alpha `Ad` already in the framebuffer. Each color channel is computed separately with the product of a color and a factor defined as `x * y / 255`. The result goes to dithering without clamping. Clear mode turns alpha blending off (see [CMODE](#cmode-0xd3)).
+
+### BLEND (`0xDF`)
+
+| Bits | Name  | Description                       |
+| ---- | ----- | --------------------------------- |
+| 10:8 | `EQU` | Blending equation                 |
+| 7:4  | `B`   | Factor applied to the framebuffer |
+| 3:0  | `A`   | Factor applied to the fragment    |
+
+| `EQU` | Equation            | Result            |
+| ----- | ------------------- | ----------------- |
+| 0     | Add                 | `Cs * A + Cd * B` |
+| 1     | Subtract            | `Cs * A - Cd * B` |
+| 2     | Reverse subtract    | `Cd * B - Cs * A` |
+| 3     | Minimum             | `min(Cs, Cd)`     |
+| 4     | Maximum             | `max(Cs, Cd)`     |
+| 5     | Absolute difference | `abs(Cs - Cd)`    |
+
+Minimum, maximum and absolute difference ignore `A` and `B`. Values 6 and 7 are reserved.
+
+| Value | `A`            | `B`            |
+| ----- | -------------- | -------------- |
+| 0     | `Cd`           | `Cs`           |
+| 1     | `255 - Cd`     | `255 - Cs`     |
+| 2     | `As`           | `As`           |
+| 3     | `255 - As`     | `255 - As`     |
+| 4     | `Ad`           | `Ad`           |
+| 5     | `255 - Ad`     | `255 - Ad`     |
+| 6     | `2 * As`       | `2 * As`       |
+| 7     | `255 - 2 * As` | `255 - 2 * As` |
+| 8     | `2 * Ad`       | `2 * Ad`       |
+| 9     | `255 - 2 * Ad` | `255 - 2 * Ad` |
+| 10    | `FIXA`         | `FIXB`         |
+
+Values 11 to 15 are reserved. There is no constant factor of 0 or 1, so programs select `FIXA` or `FIXB` with the color `0x000000` or `0xFFFFFF` instead.
+
+### FIXA (`0xE0`) and FIXB (`0xE1`)
+
+| Bits  | Name | Description |
+| ----- | ---- | ----------- |
+| 23:16 | `B`  | Blue        |
+| 15:8  | `G`  | Green       |
+| 7:0   | `R`  | Red         |
+
+The fixed colors hold no alpha component.
