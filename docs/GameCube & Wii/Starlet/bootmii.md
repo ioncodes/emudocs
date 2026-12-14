@@ -44,7 +44,18 @@ MINI's `sdhc_init` (`0xFFFF3F24`) enables ARM interrupt 7 and initializes the fr
 
 ### Card capacity
 
-MINI's `sdmmc_needs_discover` (`0xFFFF67D0`) reads the card-specific data (CSD) with `CMD9`. For a standard-capacity card it uses these fields:
+MINI's `sdmmc_needs_discover` (`0xFFFF67D0`) sends `CMD8` with argument `0x000001AA`. If the low response byte is `0xAA`, MINI sets HCS in the [`ACMD41` argument](<ios/sdi.md#card-initialization>). It saves CCS from the ready response as the addressing mode. `sdmmc_read` (`0xFFFF65D8`) and `sdmmc_write` (`0xFFFF64EC`) pass the sector number directly when CCS is set. When CCS is clear they multiply it by 512 to obtain a byte address.
+
+MINI reads the card-specific data (CSD) with `CMD9`. It chooses the capacity calculation from the access time byte independently of the addressing mode.
+
+| CSD bits | Field    | MINI use                                        |
+| -------- | -------- | ----------------------------------------------- |
+| 119:112  | `TAAC`   | `0x0E` selects the high capacity calculation.   |
+| 69:48    | `C_SIZE` | Device size in units of 1024 sectors minus one. |
+
+For a high capacity card MINI reads the three bytes at bits `71:48` without masking the top two bits. It adds one to this value and multiplies by 1024 to get the number of 512 byte sectors. The largest SDHC `C_SIZE` is `0xFF5F`, which gives 66945024 sectors (32 GiB minus 80 MiB).
+
+For other `TAAC` values MINI uses the standard-capacity fields.
 
 | CSD bits | Field         | Meaning                                                    |
 | -------- | ------------- | ---------------------------------------------------------- |

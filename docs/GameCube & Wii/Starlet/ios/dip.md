@@ -63,8 +63,12 @@ For an encrypted partition, `verify_partition_hashes` (`0x20202BF8`) then reads 
 | ------------------------------------------------------------------------------- | --------- | ------------ | ------------ |
 | IOS56 v5662, IOS57 v5919, IOS58 v6176, IOS61 v5662, IOS70 v6687 and IOS80 v6944 | 06/03/09  | `0x20200400` | `0x20200284` |
 | IOS31 v3608, IOS33 v3608, IOS34 v3608, IOS35 v3608 and IOS36 v3608              | 07/14/08  | `0x202003B8` | `0x20200254` |
+| IOS30 v1039, IOS30 v1040, IOS30 v2576 and IOS31 v2576                           | 06/08/07  | `0x20200690` | `0x20200254` |
+| IOS40 v2321, IOS41 v2320, IOS43 v2320 and IOS45 v2320                           | 02/23/08  | `0x202006E0` | `0x20200284` |
+| IOS9 v516, IOS13 v10, IOS20 v12, IOS21 v1039 and IOS22 v1294                    | None      | `0x20200284` | `0x2020010C` |
+| IOS4 v3                                                                         | None      | `0x20200284` | `0x2020010C` |
 
-The IOS versions in one row share the same DIP module content, so the DIP addresses on this page apply to all of them. The DIP build column gives the date from the module's version string.
+The IOS versions in one row share the same DIP module content, so the DIP addresses on this page apply to all of them. The DIP build column gives the date from the module's version string. Builds marked None have no DIP version string.
 
 Both argument structures begin at byte offset `0x0C` in the IOS request. Each field is a 32 bit big endian value, and pointers are addresses in the driver's address space.
 

@@ -4,24 +4,32 @@ Programs import firmware functions by library name and NID as described in [Exec
 
 ## ThreadManForUser
 
-| NID          | Function                       | Arguments                                                              | Result                        |
-| ------------ | ------------------------------ | ---------------------------------------------------------------------- | ----------------------------- |
-| `0x446D8DE6` | `sceKernelCreateThread`        | `name`, `entry`, `init_priority`, `stack_size`, `attributes`, `option` | Thread ID                     |
-| `0xF475845D` | `sceKernelStartThread`         | `thread_id`, `argument_size`, `argument_block`                         | 0                             |
-| `0x809CE29B` | `sceKernelExitDeleteThread`    | `exit_status`                                                          | Does not return               |
-| `0xAA73C935` | `sceKernelExitThread`          | `exit_status`                                                          | Does not return               |
-| `0x9FA03CD3` | `sceKernelDeleteThread`        | `thread_id`                                                            | 0                             |
-| `0x3B183E26` | `sceKernelGetThreadExitStatus` | `thread_id`                                                            | Exit status                   |
-| `0x82826F70` | `sceKernelSleepThreadCB`       | none                                                                   | 0 once the thread is woken up |
-| `0xCEADEB47` | `sceKernelDelayThread`         | `usec`                                                                 | 0 once the delay has elapsed  |
-| `0x293B45B8` | `sceKernelGetThreadId`         | none                                                                   | Thread ID                     |
-| `0x17C1684E` | `sceKernelReferThreadStatus`   | `thread_id`, `info`                                                    | 0                             |
-| `0xE81CAF8F` | `sceKernelCreateCallback`      | `name`, `function`, `common`                                           | Callback ID                   |
-| `0x19CFF145` | `sceKernelCreateLwMutex`       | `work`, `name`, `attributes`, `init_count`, `option`                   | 0                             |
-| `0x60107536` | `sceKernelDeleteLwMutex`       | `work`                                                                 | 0                             |
-| `0xD6DA4BA1` | `sceKernelCreateSema`          | `name`, `attributes`, `init_count`, `max_count`, `option`              | Semaphore ID                  |
-| `0x4E3A1105` | `sceKernelWaitSema`            | `semaphore_id`, `need_count`, `timeout`                                | 0                             |
-| `0x3F53E640` | `sceKernelSignalSema`          | `semaphore_id`, `signal_count`                                         | 0                             |
+| NID          | Function                        | Arguments                                                                | Result                                         |
+| ------------ | ------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------- |
+| `0x446D8DE6` | `sceKernelCreateThread`         | `name`, `entry`, `init_priority`, `stack_size`, `attributes`, `option`   | Thread ID                                      |
+| `0xF475845D` | `sceKernelStartThread`          | `thread_id`, `argument_size`, `argument_block`                           | 0                                              |
+| `0x809CE29B` | `sceKernelExitDeleteThread`     | `exit_status`                                                            | Does not return                                |
+| `0xAA73C935` | `sceKernelExitThread`           | `exit_status`                                                            | Does not return                                |
+| `0x9FA03CD3` | `sceKernelDeleteThread`         | `thread_id`                                                              | 0                                              |
+| `0x3B183E26` | `sceKernelGetThreadExitStatus`  | `thread_id`                                                              | Exit status                                    |
+| `0x71BC9871` | `sceKernelChangeThreadPriority` | `thread_id`, `priority`                                                  | 0                                              |
+| `0x82826F70` | `sceKernelSleepThreadCB`        | none                                                                     | 0 once the thread is woken up                  |
+| `0xCEADEB47` | `sceKernelDelayThread`          | `usec`                                                                   | 0 once the delay has elapsed                   |
+| `0x293B45B8` | `sceKernelGetThreadId`          | none                                                                     | Thread ID                                      |
+| `0x17C1684E` | `sceKernelReferThreadStatus`    | `thread_id`, `info`                                                      | 0                                              |
+| `0xE81CAF8F` | `sceKernelCreateCallback`       | `name`, `function`, `common`                                             | Callback ID                                    |
+| `0x19CFF145` | `sceKernelCreateLwMutex`        | `work`, `name`, `attributes`, `init_count`, `option`                     | 0                                              |
+| `0x60107536` | `sceKernelDeleteLwMutex`        | `work`                                                                   | 0                                              |
+| `0xD6DA4BA1` | `sceKernelCreateSema`           | `name`, `attributes`, `init_count`, `max_count`, `option`                | Semaphore ID                                   |
+| `0x4E3A1105` | `sceKernelWaitSema`             | `semaphore_id`, `need_count`, `timeout`                                  | 0                                              |
+| `0x3F53E640` | `sceKernelSignalSema`           | `semaphore_id`, `signal_count`                                           | 0                                              |
+| `0x55C20A00` | `sceKernelCreateEventFlag`      | `name`, `attributes`, `init_pattern`, `option`                           | Event flag ID                                  |
+| `0xEF9E4C70` | `sceKernelDeleteEventFlag`      | `event_flag_id`                                                          | 0                                              |
+| `0x1FB15A32` | `sceKernelSetEventFlag`         | `event_flag_id`, `bit_pattern`                                           | 0                                              |
+| `0x812346E4` | `sceKernelClearEventFlag`       | `event_flag_id`, `bit_pattern`                                           | 0                                              |
+| `0x402FCF22` | `sceKernelWaitEventFlag`        | `event_flag_id`, `bit_pattern`, `wait_mode`, `result_pattern`, `timeout` | 0 once the condition is met                    |
+| `0x328C546A` | `sceKernelWaitEventFlagCB`      | `event_flag_id`, `bit_pattern`, `wait_mode`, `result_pattern`, `timeout` | 0 once the condition is met                    |
+| `0x30FD48F0` | `sceKernelPollEventFlag`        | `event_flag_id`, `bit_pattern`, `wait_mode`, `result_pattern`            | 0, or `0x800201AF` if the condition is not met |
 
 ### sceKernelCreateThread
 
@@ -54,6 +62,10 @@ Programs import firmware functions by library name and NID as described in [Exec
 | `0x800201A4` | `SCE_KERNEL_ERROR_NOT_DORMANT`       | The thread has not ended yet                         |
 | `0x800201AC` | `SCE_KERNEL_ERROR_THREAD_TERMINATED` | Another thread forcibly terminated the thread        |
 | `0x800200D2` | `SCE_KERNEL_ERROR_ILLEGAL_ARGUMENT`  | The thread ended with a negative exit status         |
+
+### sceKernelChangeThreadPriority
+
+`sceKernelChangeThreadPriority` sets the priority of `thread_id` to `priority`, and a `thread_id` of 0 selects the calling thread. The new priority takes effect immediately (see [Scheduling](Threads.md#scheduling)). Lowering the calling thread's priority below that of a READY thread lets that thread run at once, and every later wakeup preempts or not according to the new value.
 
 ### sceKernelSleepThreadCB
 
@@ -94,6 +106,42 @@ Programs import firmware functions by library name and NID as described in [Exec
 ### sceKernelSignalSema
 
 `sceKernelSignalSema` adds `signal_count` resources to `semaphore_id`. If adding them would exceed the semaphore's maximum count, the count stays unchanged and an error is returned.
+
+### sceKernelCreateEventFlag
+
+`sceKernelCreateEventFlag` creates a 32 bit event flag holding `init_pattern` and returns its ID. With bit 9 (`0x200`) of `attributes` set several threads may wait on the flag at once. With it clear only 1 thread may wait, and a 2nd wait fails with `SCE_KERNEL_ERROR_EVF_MULTI` (`0x800201B0`).
+
+### sceKernelDeleteEventFlag
+
+`sceKernelDeleteEventFlag` deletes the event flag. Threads waiting on it leave the wait with `SCE_KERNEL_ERROR_WAIT_DELETE` (`0x800201B5`).
+
+### sceKernelSetEventFlag
+
+`sceKernelSetEventFlag` ORs `bit_pattern` into the flag and then releases every waiting thread whose condition the new value meets. A released thread applies its own clear mode before the next waiter is checked, so clearing by one waiter can leave a later waiter waiting.
+
+### sceKernelClearEventFlag
+
+`sceKernelClearEventFlag` ANDs the flag with `bit_pattern`, so the bits to keep are passed as 1 and the bits to clear as 0. It never releases a waiting thread.
+
+### sceKernelWaitEventFlag
+
+`sceKernelWaitEventFlag` returns at once if the flag already meets the condition given by `bit_pattern` and `wait_mode`, and otherwise puts the calling thread into the WAITING state until [`sceKernelSetEventFlag`](#scekernelseteventflag) makes the condition true.
+
+| Bits | Name      | Description                                                                 |
+| ---- | --------- | --------------------------------------------------------------------------- |
+| 0    | OR        | 0 waits until all bits of `bit_pattern` are set, 1 until any of them is set |
+| 4    | CLEAR_ALL | Clears the whole flag when the condition is met                             |
+| 5    | CLEAR_PAT | Clears the bits of `bit_pattern` when the condition is met                  |
+
+When the condition is met and `result_pattern` is not NULL, the flag value from before the clear is written to it. When the wait ends for another reason, such as deletion or a timeout, the value at that moment is written instead. A non-NULL `timeout` points to a maximum wait time in microseconds that is updated with the remaining time on return. When it runs out the value becomes 0 and the call returns `SCE_KERNEL_ERROR_WAIT_TIMEOUT` (`0x800201A8`). A NULL `timeout` waits indefinitely.
+
+### sceKernelWaitEventFlagCB
+
+`sceKernelWaitEventFlagCB` behaves like [`sceKernelWaitEventFlag`](#scekernelwaiteventflag) and also runs callbacks notified to the thread while it waits. After a callback returns, the thread goes back to waiting.
+
+### sceKernelPollEventFlag
+
+`sceKernelPollEventFlag` checks and clears like [`sceKernelWaitEventFlag`](#scekernelwaiteventflag) but never waits. If the condition is not met it returns `SCE_KERNEL_ERROR_EVF_COND` (`0x800201AF`) and still writes the current flag value to `result_pattern`.
 
 ## Kernel_Library
 
@@ -284,6 +332,31 @@ The standard streams use file descriptor 0 for input, 1 for output and 2 for err
 
 `sceKernelRegisterExitCallback` registers the callback that runs when the user chooses to exit the game from the HOME menu.
 
+## ModuleMgrForUser
+
+| NID          | Function               | Arguments                                           | Result         |
+| ------------ | ---------------------- | --------------------------------------------------- | -------------- |
+| `0x977DE386` | `sceKernelLoadModule`  | `path`, `flags`, `option`                           | Module ID      |
+| `0x50F0C1EC` | `sceKernelStartModule` | `module_id`, `arg_size`, `args`, `result`, `option` | Module ID or 0 |
+
+### sceKernelLoadModule
+
+`sceKernelLoadModule` loads the PRX module in the file at `path` into memory, relocates it and links its imports (see [ELF Executables and PRX Modules](Executables.md#elf-executables-and-prx-modules)). It returns a positive module ID but does not run any of the module's code. `flags` has no defined values and is 0. `option` is NULL or points to a `SceKernelLMOption` structure whose first word holds the structure size, and a wrong size fails with `SCE_KERNEL_ERROR_ILLEGAL_SIZE` (`0x800201BC`). A missing file fails with `SCE_KERNEL_ERROR_NOFILE` (`0x8002012F`).
+
+### sceKernelStartModule
+
+`sceKernelStartModule` runs the start entry of a module loaded by `sceKernelLoadModule` in a new thread and passes it `arg_size` and the `arg_size` bytes at `args` like `sceKernelStartThread` does. The calling thread waits until the start entry returns and its return value is stored at `result` unless `result` is NULL. A start entry that returns 0 (`SCE_KERNEL_START_RESIDENT`) keeps the module in memory and the call returns the module ID. A start entry that returns 1 (`SCE_KERNEL_START_NO_RESIDENT`) does not keep the module resident and the call returns 0. A module starts only once, and calling the module manager on the same module from inside its start entry deadlocks.
+
+`option` is NULL or points to a `SceKernelSMOption` structure that configures the start thread.
+
+| Offset | Size (bytes) | Description                                             |
+| ------ | ------------ | ------------------------------------------------------- |
+| `0x00` | 4            | Structure size                                          |
+| `0x04` | 4            | Memory partition of the stack                           |
+| `0x08` | 4            | Stack size in bytes, where 0 selects the system default |
+| `0x0C` | 4            | Thread priority                                         |
+| `0x10` | 4            | Thread attributes                                       |
+
 ## UtilsForUser
 
 | NID          | Function                    | Arguments             | Result |
@@ -364,11 +437,13 @@ When a display list completes a `FINISH` followed by `END` and has a non-null fi
 
 ## sceAudio
 
-| NID          | Function                       | Arguments                                          | Result         |
-| ------------ | ------------------------------ | -------------------------------------------------- | -------------- |
-| `0x5EC81C55` | `sceAudioChReserve`            | `channel`, `sample_count`, `format`                | Channel number |
-| `0x136CAF51` | `sceAudioOutputBlocking`       | `channel`, `volume`, `buffer`                      | Sample count   |
-| `0x13F592BC` | `sceAudioOutputPannedBlocking` | `channel`, `left_volume`, `right_volume`, `buffer` | Sample count   |
+| NID          | Function                        | Arguments                                          | Result         |
+| ------------ | ------------------------------- | -------------------------------------------------- | -------------- |
+| `0x5EC81C55` | `sceAudioChReserve`             | `channel`, `sample_count`, `format`                | Channel number |
+| `0x136CAF51` | `sceAudioOutputBlocking`        | `channel`, `volume`, `buffer`                      | Sample count   |
+| `0x13F592BC` | `sceAudioOutputPannedBlocking`  | `channel`, `left_volume`, `right_volume`, `buffer` | Sample count   |
+| `0x01562BA3` | `sceAudioOutput2Reserve`        | `sample_count`                                     | 0              |
+| `0x2D53F36E` | `sceAudioOutput2OutputBlocking` | `volume`, `buffer`                                 | Sample count   |
 
 ### sceAudioChReserve
 
@@ -388,6 +463,14 @@ When a display list completes a `FINISH` followed by `END` and has a non-null fi
 ### sceAudioOutputPannedBlocking
 
 `sceAudioOutputPannedBlocking` behaves like `sceAudioOutputBlocking` with separate volumes for the left and right side.
+
+### sceAudioOutput2Reserve
+
+`sceAudioOutput2Reserve` reserves the simple audio output voice for buffers of `sample_count` stereo sample frames, between 17 and 4111, and returns 0 (see [Simple Audio Output](Audio.md#simple-audio-output)).
+
+### sceAudioOutput2OutputBlocking
+
+`sceAudioOutput2OutputBlocking` hands the stereo samples at `buffer` to the simple audio output voice with `volume` on both sides and returns the number of sample frames it registered. It waits while the driver cannot accept another buffer and returns once the buffer is registered, which is before it has played. `volume` ranges from 0 to `0xFFFFF`, which is 1 below 32 times the unity volume `0x8000`. A NULL `buffer` outputs nothing and waits until the buffers registered so far have played.
 
 ## sceUmdUser
 

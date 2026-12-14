@@ -230,6 +230,35 @@ The kernel keeps up to 256 timers in a table at `0xFFFE60C0` with 28 byte entrie
 
 The re-armed delay for a periodic timer is `delay - elapsed + period_ticks - 1` when `delay + period_ticks` is at least `elapsed`, otherwise `1`. When the worker runs exactly `period_ticks` after the timer expired, the delay becomes `0xFFFFFFFF` and the timer does not expire again for 2^32 ticks.
 
+### Microsecond conversion
+
+`microseconds_to_ticks` (`0xFFFF7128`) converts a microsecond count to timer ticks at one tick per 128 clock cycles. It asks `get_clock_mhz` (`0xFFFF70AC`) for the clock in MHz. `get_clock_mhz` reads the hardware version through `get_hardware_version` (`0xFFFF6380`), which returns bits `7:4` of `0x0D800214` as the major revision and bits `3:0` as the minor revision.
+
+```text
+if (0x0D800190 & 2)
+    return 162
+dividend = (major <= 1) ? 3888 : 1944
+if (0x0D800190 & 1)
+    divisor = 0x0D8001B4 & 0x1FF
+else
+    divisor = (0x0D8001B0 >> 18) & 0x1FF
+return dividend / divisor
+```
+
+The tick count is a sum of right-shifted copies of the microsecond count `us`. Each shift truncates on its own, so the result can be slightly below the exact product.
+
+| Clock (MHz) | Ticks                                                            | Factor      |
+| ----------- | ---------------------------------------------------------------- | ----------- |
+| `54`        | `(us >> 2) + (us >> 3) + (us >> 5) + (us >> 6)`                  | `0.421875`  |
+| `81`        | `(us >> 1) + (us >> 3) + (us >> 7)`                              | `0.6328125` |
+| `108`       | `(us >> 1) + (us >> 2) + (us >> 4) + (us >> 5)`                  | `0.84375`   |
+| `162`       | `us + (us >> 2) + (us >> 6)`                                     | `1.265625`  |
+| Any other   | `us + (us >> 1) + (us >> 2) + (us >> 3) + (us >> 6) + (us >> 7)` | `1.8984375` |
+
+The last row is the 243 MHz rate. IOS80 uses it for every clock value it does not list. The [clock configuration](<../index.md#clock-configuration>) read from a Wii yields 3888 / 16 = 243 MHz.
+
+IOS30 v1039 performs the same conversion in its own `microseconds_to_ticks` (`0xFFFF3BDC`) but checks the clock registers strictly. It ignores `0x0D800214` and bit 1 of `0x0D800190`. When bit 0 of `0x0D800190` is clear, bits `26:18` of `0x0D8001B0` must be `16` and the 243 MHz formula applies. When bit 0 is set, bits `8:0` of `0x0D8001B4` must be `24`, `36`, `48` or `72`, which select the 162, 108, 81 and 54 MHz formulas. Any other value calls `fatal_error` (`0xFFFF2138`) with `Unsupported clock settings: fx=%d, clk_0=%#x, clk_1=%#x`. The format arguments are bit 0 of `0x0D800190`, bits `26:18` of `0x0D8001B0` and bits `8:0` of `0x0D8001B4`. `fatal_error` prints the message, disables IRQ and FIQ and loops forever.
+
 ## DMA buffer addresses
 
 `dma_address` (`0xFFFF52D4`) translates a buffer's virtual address through the active page tables and converts SRAM CPU addresses to [DMA addresses](<../index.md#sram-dma-addresses>). The AES and SHA-1 services use the converted address when programming their engines. These addresses refer to IOS80.

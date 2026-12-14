@@ -50,6 +50,7 @@ nav = [
     "PSP/GE.md",
     "PSP/Libraries.md",
     "PSP/Threads.md",
+    "PSP/VFPU.md",
   ] },
   { "PSX" = [
     "PSX/index.md",

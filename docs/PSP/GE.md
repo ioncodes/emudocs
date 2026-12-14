@@ -57,6 +57,8 @@ let address = ((base << 24) | operand) + (offset << 8);
 
 Framebuffers (`FPF`), direct-color textures (`TPF`), CLUT entries (`CPF`), vertex colors (`CT`) and display scanout all share the same 4 color encodings. Red occupies the least significant bits and alpha occupies the most significant bits, so a 32 bit `8:8:8:8` pixel lies in memory as `[R, G, B, A]`. In framebuffers, the alpha bits of `5:5:5:1`, `4:4:4:4` and `8:8:8:8` also act as the stencil buffer.
 
+When the GE reads a 16 bit color it widens each channel to 8 bits by repeating the channel's most significant bits in the new low bits. A 5 bit value `x` becomes `(x << 3) | (x >> 2)`, a 6 bit value becomes `(x << 2) | (x >> 4)` and a 4 bit value becomes `(x << 4) | x`, so a full channel always becomes `0xFF`. The 1 bit alpha of `5:5:5:1` becomes `0x00` or `0xFF`, and `5:6:5:0` colors read with an alpha of `0xFF`.
+
 ### 16 Bit 5:6:5:0 (`RGB565`)
 
 | Bits  | Channel |
@@ -172,6 +174,78 @@ When `CT` is 0, vertices take their RGB color from `MAC` (`0x55`) and their alph
 | ---- | ---- | --------------- |
 | 7:0  | `A`  | Alpha component |
 
+## Vertex Transform
+
+| Opcode        | Name                 | Description                     |
+| ------------- | -------------------- | ------------------------------- |
+| `0x2A`        | `BONEN`              | Bone matrix element index       |
+| `0x2B`        | `BONED`              | Bone matrix element             |
+| `0x3A`        | `WORLDN`             | World matrix element index      |
+| `0x3B`        | `WORLDD`             | World matrix element            |
+| `0x3C`        | `VIEWN`              | View matrix element index       |
+| `0x3D`        | `VIEWD`              | View matrix element             |
+| `0x3E`        | `PROJN`              | Projection matrix element index |
+| `0x3F`        | `PROJD`              | Projection matrix element       |
+| `0x42`-`0x44` | `SX`, `SY`, `SZ`     | Viewport scale                  |
+| `0x45`-`0x47` | `TX`, `TY`, `TZ`     | Viewport center                 |
+| `0x48`-`0x49` | `SU`, `SV`           | Texture coordinate scale        |
+| `0x4A`-`0x4B` | `TU`, `TV`           | Texture coordinate offset       |
+| `0x4C`-`0x4D` | `OFFSETX`, `OFFSETY` | Screen offset                   |
+
+Normal mode vertices (`TRU = 0`) pass through the world, view and projection matrices and are then mapped to drawing coordinates by the viewport and screen offset. Matrix elements, the viewport and the texture coordinate scale and offset are 24 bit floats, which hold the upper 24 bits of an IEEE 754 single precision value, so the full value is the argument shifted left by 8.
+
+Each matrix has an element index that `WORLDN`, `VIEWN` or `PROJN` sets and every write through `WORLDD`, `VIEWD` or `PROJD` stores 1 element and then increments. The world and view matrices are 4×3 with 12 elements and the projection matrix is 4×4 with 16 elements. All 3 are uploaded column by column, so the X axis comes first and the translation last.
+
+### WORLDN, VIEWN, PROJN (`0x3A`, `0x3C`, `0x3E`)
+
+| Bits | Name    | Description   |
+| ---- | ------- | ------------- |
+| 3:0  | `INDEX` | Element index |
+
+### OFFSETX, OFFSETY (`0x4C`, `0x4D`)
+
+| Bits | Name     | Description                       |
+| ---- | -------- | --------------------------------- |
+| 15:0 | `OFFSET` | Screen offset in 12.4 fixed point |
+
+### Vertex Blending
+
+The GE holds 8 bone matrices of 4×3 elements, uploaded like the world matrix through 1 element index shared by all 8. `BONEN` sets the index to `matrix × 12 + element` (0 to 95, bits 6:0) and every `BONED` stores 1 element and increments it, so a single upload can run across several matrices. Each matrix is stored column by column with the translation last. The matrices keep their values between primitives.
+
+When `WT` in [VTYPE](#vtype-0x12) is not 0, every vertex begins with `WC + 1` weights. 8 bit and 16 bit weights are unsigned fixed point values in which `128` and `32768` represent `1.0`. 32 bit weights are floats. Weight `i` belongs to bone matrix `i`. The GE replaces the model position with the weighted sum of the positions the bones produce and then continues with the world matrix. Normals are blended the same way without the translation.
+
+```rust
+let mut blended = [0.0; 3];
+for i in 0..=WC {
+    // bone[i] is 4×3, the 4th column adds the translation
+    let moved = bone[i] * [x, y, z, 1.0];
+    blended += weight[i] * moved;
+}
+let [x, y, z] = blended;
+```
+
+The weights are not normalized. If they do not add up to `1.0`, the blended position is scaled toward the model origin.
+
+### Position Transform
+
+8 bit and 16 bit signed fixed positions are normalized so that `128` and `32768` represent `1.0`, while 32 bit float positions are used directly. The transform then computes drawing coordinates and depth.
+
+```rust
+let world = world_matrix * [x, y, z, 1.0];
+let view = view_matrix * [world.x, world.y, world.z, 1.0];
+let clip = projection_matrix * [view.x, view.y, view.z, 1.0];
+
+let screen_x = clip.x / clip.w * SX + TX - OFFSETX as f32 / 16.0;
+let screen_y = clip.y / clip.w * SY + TY - OFFSETY as f32 / 16.0;
+let screen_z = clip.z / clip.w * SZ + TZ;
+```
+
+Programs normally set `SX` to half the viewport width, `SY` to minus half its height and `TX` and `TY` to the viewport center in the 4096×4096 drawing space, then place the framebuffer inside that space with `OFFSETX` and `OFFSETY`. The negative `SY` flips the Y axis, because drawing coordinates grow downward.
+
+### Texture Coordinate Transform
+
+8 bit and 16 bit unsigned fixed texture coordinates are normalized so that `128` and `32768` represent `1.0`, while 32 bit floats are used directly. In UV mapping mode, the GE then applies `U * SU + TU` and `V * SV + TV`, and `1.0` spans the full width or height of the texture.
+
 ## Framebuffer and Clear Mode
 
 | Opcode | Name    | Description                                         |
@@ -221,6 +295,7 @@ When clear mode is active (`SET = 1`), the GE switches to a clearing context tha
 | `0xC3`        | `TPF`        | Texture pixel format                         |
 | `0xC4`        | `CLOAD`      | Load entries into the internal CLUT          |
 | `0xC5`        | `CLUT`       | CLUT format, shift, mask and entry offset    |
+| `0xC7`        | `TWRAP`      | Texture coordinate wrap modes                |
 | `0xC9`        | `TFUNC`      | Texture combine function                     |
 | `0xCB`        | `TFLUSH`     | Flush the texture cache                      |
 
@@ -296,6 +371,15 @@ for band in 0..height / 8 {
 
 In `Index4` textures, each byte holds 2 texels with the first texel in bits 3:0 and the second in bits 7:4 (8 texels per 32 bit word). In `Index8` textures, each byte is 1 texel index (4 texels per 32 bit word).
 
+### TWRAP (`0xC7`)
+
+| Bits | Name  | Description                       |
+| ---- | ----- | --------------------------------- |
+| 8    | `WMT` | V wrap mode, 0 repeat and 1 clamp |
+| 0    | `WMS` | U wrap mode, 0 repeat and 1 clamp |
+
+Each axis is handled separately. Repeat tiles the texture, so a coordinate outside the texture wraps around to the opposite edge. Clamp holds a coordinate outside the texture at the nearest edge texel.
+
 ### TFUNC (`0xC9`)
 
 | Bits | Name  | Description                |
@@ -368,6 +452,71 @@ When alpha testing is enabled, a fragment is kept only when `(alpha & amsk)` sat
 | 5     | Less or equal    |
 | 6     | Greater          |
 | 7     | Greater or equal |
+
+## Depth Test
+
+| Opcode | Name    | Description                                   |
+| ------ | ------- | --------------------------------------------- |
+| `0x23` | `ZTE`   | Enable or disable the depth test (bit 0)      |
+| `0xDE` | `ZTEST` | Depth test function in bits 2:0               |
+| `0xE7` | `ZMSK`  | Bit 0 set prevents writes to the depth buffer |
+
+The depth test compares the 16 bit depth of each fragment, the screen Z from the [position transform](#position-transform), with the value already stored in the depth buffer. `ZTEST` selects the comparison with the same encoding as the alpha test function, and a fragment that fails it is discarded. The depth buffer takes the fragment's depth only when the test is enabled, the fragment passes and `ZMSK` is 0. Disabling the test lets every fragment pass but also stops all depth writes, whatever `ZMSK` holds. In clear mode the depth test always passes and `ZEN` alone decides whether depth is written (see [CMODE](#cmode-0xd3)).
+
+## Stencil
+
+| Opcode | Name    | Description                                     |
+| ------ | ------- | ----------------------------------------------- |
+| `0x24` | `STE`   | Enable or disable the stencil test (bit 0)      |
+| `0xDC` | `STEST` | Stencil test function, reference and mask       |
+| `0xDD` | `SOP`   | Stencil operations                              |
+| `0xE9` | `PMSK2` | Write protection for the alpha and stencil bits |
+
+The stencil value of a pixel is stored in the alpha bits of the framebuffer, so its width follows [FPF](#fpf-0xd2). A fragment's own alpha only feeds the alpha test and blending and is never stored. The alpha bits change only through stencil operations and through clear mode with `AEN` set, which writes the vertex alpha (see [CMODE](#cmode-0xd3)). When the framebuffer is later read as a texture, the stencil value appears as the texel alpha.
+
+| `FPF` | Format  | Stencil bits | Stored values |
+| ----- | ------- | ------------ | ------------- |
+| 0     | 5:6:5:0 | 0            | None          |
+| 1     | 5:5:5:1 | 1            | 0 and 1       |
+| 2     | 4:4:4:4 | 4            | 0 to 15       |
+| 3     | 8:8:8:8 | 8            | 0 to 255      |
+
+With the stencil test disabled the alpha bits keep their value. With it enabled, each fragment first runs the stencil test and then the [depth test](#depth-test). Exactly 1 of the 3 operations in `SOP` then updates the stored value.
+
+### STEST (`0xDC`)
+
+| Bits  | Name   | Description                                              |
+| ----- | ------ | -------------------------------------------------------- |
+| 23:16 | `SMSK` | Mask applied to both `SREF` and the stored stencil value |
+| 15:8  | `SREF` | Reference value, also the value written by `Replace`     |
+| 2:0   | `STF`  | Comparison function, encoded like [ATEST](#atest-0xdb)   |
+
+The test compares `(sref & smsk)` against `(stencil & smsk)` with `STF`, the reference on the left. A fragment that fails it is discarded.
+
+### SOP (`0xDD`)
+
+| Bits  | Name    | Description                                                     |
+| ----- | ------- | --------------------------------------------------------------- |
+| 18:16 | `ZPASS` | Operation when the stencil and depth tests pass                 |
+| 10:8  | `ZFAIL` | Operation when the stencil test passes and the depth test fails |
+| 2:0   | `SFAIL` | Operation when the stencil test fails                           |
+
+| Value | Operation | Effect on the stored value           |
+| ----- | --------- | ------------------------------------ |
+| 0     | Keep      | Unchanged                            |
+| 1     | Zero      | 0                                    |
+| 2     | Replace   | `SREF`                               |
+| 3     | Invert    | All bits flipped                     |
+| 4     | Increment | Plus 1, clamped at the largest value |
+| 5     | Decrement | Minus 1, clamped at 0                |
+
+Narrow formats keep the top bits of the result. On 5:5:5:1 framebuffers `Increment` sets the bit, `Decrement` and `Zero` clear it and `Replace` stores bit 7 of `SREF`. Programs use this to mark the pixels a primitive covered, for example with `ZPASS` set to `Increment` while drawing into an offscreen buffer, and later read the marks back as texel alpha with an alpha test.
+
+### PMSK2 (`0xE9`)
+
+| Bits | Name   | Description                                                      |
+| ---- | ------ | ---------------------------------------------------------------- |
+| 7:0  | `AMSK` | 1 protects the matching alpha and stencil bit from being written |
 
 ## Alpha Blending
 

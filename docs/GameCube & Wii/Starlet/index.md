@@ -16,7 +16,7 @@ Addresses are Starlet CPU physical addresses.
 
 ### SRAM and boot ROM mapping
 
-SRAM consists of a 64 KiB bank A and a 32 KiB bank B. The 8 KiB boot ROM repeats every `0x2000` bytes throughout the ranges where it is mapped. Two controls decide what appears in the windows. [`HW_SRNPROT[SM]`](#hw_srnprot) (`0x0D800060`) selects the bank arrangement and [`HW_BOOT0[12]`](#hw_boot0) (`0x0D80018C`) hides the boot ROM when set. Switching either control only changes the mapping. The SRAM contents stay where they are.
+SRAM consists of a 64 KiB bank A and a 32 KiB bank B. The 8 KiB boot ROM repeats every `0x2000` bytes throughout the ranges where it is mapped. Its upper 4 KiB reads as zero except for the word `0xABAB0101` at offset `0x1FFC`. Two controls decide what appears in the windows. [`HW_SRNPROT[SM]`](#hw_srnprot) (`0x0D800060`) selects the bank arrangement and [`HW_BOOT0[12]`](#hw_boot0) (`0x0D80018C`) hides the boot ROM when set. Switching either control only changes the mapping. The SRAM contents stay where they are.
 
 With the boot ROM enabled (`HW_BOOT0[12] = 0`):
 
@@ -140,6 +140,17 @@ boot1 polls bits `3:0` while it changes `HW_SPARE0` (`0x0D800188`). [Status wait
 Software reads the counter and writes a future counter value to `HW_ALARM` to request a timer interrupt. The timer interrupt uses bit 0 of [`HW_ARMIRQFLAG` and `HW_ARMIRQMASK`](#arm-interrupts). Writing `0x00000001` to `HW_ARMIRQFLAG` acknowledges it. A subsequent alarm is scheduled by writing another deadline.
 
 The [IOS alarm programming sequence](<ios/index.md#timer-alarm>) clamps short delays before adding them to the counter.
+
+## Clock configuration
+
+| Physical address | Width   | Value read   | Fields used by IOS                       |
+| ---------------- | ------- | ------------ | ---------------------------------------- |
+| `0x0D800190`     | 32 bits | `0x00000000` | Bit 1 and bit 0                          |
+| `0x0D8001B0`     | 32 bits | `0x004011C0` | Bits `26:18`                             |
+| `0x0D8001B4`     | 32 bits | `0x18000018` | Bits `8:0`                               |
+| `0x0D800214`     | 32 bits | `0x00000011` | Bits `7:4` (major) and `3:0` (minor)     |
+
+A Wii returned these values to Broadway reads made with full [hardware access](#hardware-access) while IOS58 was running. Bits `26:18` of `0x0D8001B0` hold `16` and bits `8:0` of `0x0D8001B4` hold `24`. With bit 0 of `0x0D800190` clear, IOS derives a 243 MHz clock from them and converts timer delays with the 243 MHz formula in [microsecond conversion](<ios/index.md#microsecond-conversion>).
 
 ## ARM interrupts
 

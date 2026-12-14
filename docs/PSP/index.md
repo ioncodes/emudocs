@@ -11,6 +11,7 @@ The PSP's CPU is a MIPS processor clocked at up to 333 MHz. It runs in little en
 | [Graphics Engine](GE.md)          | Display lists, color formats, vertices, textures, CLUT and alpha test                  |
 | [Library Functions](Libraries.md) | Imported firmware functions with their NIDs, arguments and results                     |
 | [Threads](Threads.md)             | Thread states, scheduling and the per-thread area                                      |
+| [VFPU](VFPU.md)                   | Vector coprocessor prefixes                                                            |
 
 ## Address Space
 

@@ -1,6 +1,23 @@
 # SDI
 
-SDI provides `/dev/sdio/slot0` for the front SD slot at physical address `0x0D070000`.
+SDI provides `/dev/sdio/slot0` for the front SD slot at physical address `0x0D070000`. Function addresses are IOS80 virtual addresses.
+
+## Card initialization
+
+`advance_card_reset` (`0x20400F20`) sends `CMD0` then `CMD8` with argument `0x000001AA`. If the response masked with `0x000001AA` is nonzero, SDI requests high capacity support in `ACMD41`. Each attempt starts with `CMD55`.
+
+| Word              | Bit | Field | SDI use                                                    |
+| ----------------- | --- | ----- | ---------------------------------------------------------- |
+| `ACMD41` argument | 30  | HCS   | Indicates that the host supports high capacity cards.      |
+| `ACMD41` response | 31  | Ready | When clear, SDI retries up to a total of 35 attempts.      |
+| `ACMD41` response | 30  | CCS   | Identifies an SDHC card when Ready is set and HCS was set. |
+
+Once the card is ready, SDI sends `CMD2` and `CMD3`. Successful initialization returns the relative card address. Ioctl 12 returns the stored operating conditions register (`ACMD41` response). Ioctl 11 returns card status.
+
+| Status bit | Meaning     | Set when                                          |
+| ---------- | ----------- | ------------------------------------------------- |
+| 16         | Initialized | Card initialization completes successfully.       |
+| 20         | SDHC        | SDI requested high capacity and the card set CCS. |
 
 ## Interrupt dispatch
 
